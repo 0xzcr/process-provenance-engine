@@ -66,20 +66,18 @@ class ReplayWidget(QWidget):
 
 
 def apply_event(text, event):
-    _, event_type, content, cursor_pos, _, _ = event
+    _, event_type, content, cursor_pos, selection_start, selection_end = event
+    # current format: the event replaced text[selection_start:selection_end] with content
+    if content is not None and selection_start is not None and selection_end is not None:
+        return text[:selection_start] + content + text[selection_end:]
+
+    # older databases logged key presses; deletions there carry no content
     if cursor_pos is None:
         cursor_pos = len(text)
-
-    if event_type == "KEYPRESS" and content:
+    if event_type in ("KEYPRESS", "PASTE") and content:
         return text[:cursor_pos] + content + text[cursor_pos:]
-    if event_type == "PASTE" and content:
-        return text[:cursor_pos] + content + text[cursor_pos:]
-    if event_type == "BACKSPACE":
-        if cursor_pos > 0:
-            return text[:cursor_pos - 1] + text[cursor_pos:]
-        return text
-    if event_type == "DELETE":
-        if cursor_pos < len(text):
-            return text[:cursor_pos] + text[cursor_pos + 1 :]
-        return text
+    if event_type == "BACKSPACE" and cursor_pos > 0:
+        return text[:cursor_pos - 1] + text[cursor_pos:]
+    if event_type == "DELETE" and cursor_pos < len(text):
+        return text[:cursor_pos] + text[cursor_pos + 1:]
     return text
